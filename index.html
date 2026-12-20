@@ -30,7 +30,7 @@ canvas.drag{cursor:grabbing}
 #load p{margin:0;color:#a9b4c0;max-width:40ch}
 #track{width:220px;height:2px;background:#26303a}
 #bar{height:100%;width:0;background:#eef2f6}
-#ui{position:fixed;left:0;right:0;bottom:0;padding:16px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:center;pointer-events:none;transition:opacity .6s}
+#ui{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.58) 55%,transparent);padding:64px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:0 20px;align-items:center;justify-content:center;pointer-events:none;transition:opacity .6s}
 #ui.idle:not(:focus-within){opacity:0}
 #ui.idle:not(:focus-within)>*{pointer-events:none}
 #ui>*{pointer-events:auto}
@@ -38,28 +38,26 @@ canvas.drag{cursor:grabbing}
 button{min-height:44px;padding:0 14px;border:0;background:none;color:#c3ccd6;font:inherit;cursor:pointer;text-shadow:0 0 8px #000,0 0 3px #000}
 button:hover,button[aria-pressed=true]{color:#fff}
 button[aria-pressed=true]{text-decoration:underline;text-underline-offset:6px}
-label{display:flex;align-items:center;gap:10px;min-height:44px;text-shadow:0 0 8px #000,0 0 3px #000}
-#ui a{display:flex;align-items:center;min-height:44px;color:#c3ccd6;text-underline-offset:4px;text-shadow:0 0 8px #000,0 0 3px #000}
+#credits{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;justify-content:center;font-size:12px}
+#ui a{display:flex;align-items:center;min-height:44px;color:#a9b4c0;text-underline-offset:4px;text-shadow:0 0 8px #000,0 0 3px #000}
 #ui a:hover{color:#fff}
-small{font-size:13px;color:#a9b4c0;text-shadow:0 0 8px #000,0 0 3px #000}
-input{width:150px;height:44px;accent-color:#eef2f6;cursor:pointer;margin:0}
+small{font-size:12px;color:#939eaa;text-shadow:0 0 8px #000,0 0 3px #000}
+@media (max-height:480px){#ui{padding-top:28px}}
 :focus-visible{outline:2px solid #fff;outline-offset:-4px}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0" role="application" aria-label="Earth seen from space. Drag or use the arrow keys to orbit, scroll or press plus and minus to zoom."></canvas>
-<div id="ui">
+<div id="ui" class="idle">
   <div id="views">
     <button data-v="day">Daylight</button>
-    <button data-v="dusk">Terminator</button>
+    <button data-v="dusk">Day and night</button>
     <button data-v="night">City lights</button>
+    <button data-v="aurora">Aurora</button>
     <button data-v="orbit">Low orbit</button>
     <button data-v="sunrise">Sunrise</button>
   </div>
-  <label for="sun">Sun <input id="sun" type="range" min="-180" max="180" step="0.5"></label>
-  <button id="play">Pause</button>
-  <small>Imagery: NASA Blue Marble and Black Marble</small>
-  <a href="https://sellenrick.com/">Andrew Sellenrick</a>
+  <div id="credits"><small>Imagery: NASA Blue Marble and Black Marble</small><a href="https://sellenrick.com/">Andrew Sellenrick</a></div>
 </div>
 <div id="load"><h1>Earth from space</h1><div id="track"><div id="bar"></div></div><p id="msg">Loading imagery</p></div>
 
@@ -68,6 +66,7 @@ input{width:150px;height:44px;accent-color:#eef2f6;cursor:pointer;margin:0}
 precision highp float; precision highp int; precision highp sampler2D;
 #define PI 3.14159265359
 float ramp(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);} // smoothstep, also valid when a > b
+float sq(float x){return x*x;} // pow() is undefined for negative bases
 uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
 vec3 h3(vec3 p){return vec3(pcg(uvec3(ivec3(floor(p))+32768)))/4294967295.;}
 float gr(vec3 i,vec3 f,vec3 o){return dot(h3(i+o)*2.-1.,f-o);}
@@ -119,14 +118,14 @@ void main(){
   float front=pow(1.-min(1.,abs(fbm(s*vec3(1.7,2.5,1.7)+11.,6,.5))*2.1),5.);
   float fine=fbm(t*26.,8,.62), micro=fbm(p*210.+w2*5.,5,.66), mid=fbm(t*70.+9.,6,.62);
   // climate belts: ITCZ wet, horse latitudes dry, storm tracks wet
-  float belt=.33*exp(-pow((lat-6.)/8.,2.))-.30*exp(-pow((lat-24.)/10.,2.))-.24*exp(-pow((lat+21.)/10.,2.))
-            +.22*exp(-pow((lat-54.)/13.,2.))+.34*exp(-pow((lat+56.)/13.,2.))-.12*ramp(68.,84.,abs(lat));
+  float belt=.33*exp(-sq((lat-6.)/8.))-.30*exp(-sq((lat-24.)/10.))-.24*exp(-sq((lat+21.)/10.))
+            +.22*exp(-sq((lat-54.)/13.))+.34*exp(-sq((lat+56.)/13.))-.12*ramp(68.,84.,abs(lat));
   vec3 g=textureLod(day,uv,5.).rgb; float desert=ramp(.10,.32,g.r-g.b);
   float cov=big*.95+belt+arms*.75+front*.34*ramp(12.,38.,abs(lat))-desert*.34-.12;
   float body=ramp(-.06,.80,cov+fine*.34+mid*.12+micro*.07);
   body*=.50+.50*ramp(-.55,.50,fine*.8+mid*.4+micro*.4);
   // ITCZ thunderstorm clusters
-  float cb=ramp(.16,.5,fbm(t*13.+90.,7,.6))*exp(-pow((lat-5.)/9.,2.))*(1.-desert);
+  float cb=ramp(.16,.5,fbm(t*13.+90.,7,.6))*exp(-sq((lat-5.)/9.))*(1.-desert);
   // fair-weather cumulus and open-cell fields
   float field=ramp(-.05,.35,fbm(s*4.+70.,4,.5)+.08-desert*.5);
   float pop=ramp(.0,.80,micro*.75+mid*.55+fine*.25)*field*.62*ramp(72.,50.,abs(lat));
@@ -159,7 +158,7 @@ void main(){
 
 <!-- ───────────── The scene ───────────── -->
 <script type="x-shader" id="scene">
-uniform vec2 res; uniform vec3 ro,cr,cu,cf,sun,moon; uniform float focal,spin,drift,time;
+uniform vec2 res; uniform vec3 ro,cr,cu,cf,sun,moon; uniform float focal,spin,drift,time,storm;
 uniform sampler2D day,night,water,height,cloud,sky,lut;
 out vec4 o;
 const float TOP=1.022, HR=.0019, HM=.00055, HC=1.0026;
@@ -195,6 +194,7 @@ vec3 stars(vec3 d,float px,float mw){
       vec2 sp=((k+.1+.8*h.xy)/n*2.-1.);
       float l=length((q-sp)/sqrt(1.+dot(q,q)))/px;        // distance in pixels
       float mag=(L==0?5.5:L==1?1.9:L==2?.85:.42)*(.13+pow(h.z,6.));
+      if(L<3)mag*=1.+.60*sin(time*(1.1+2.6*h.x)+h2.y*40.)*sin(time*(.7+1.3*h.y)+h2.x*40.); // gentle twinkle
       float r=.62+.35*min(1.,mag);
       c+=bb(h2.x)*mag*(exp(-l*l/(r*r))+.012*mag/(1.+l*l));
     }
@@ -295,10 +295,31 @@ void main(){
     // ── city lights
     float n0=tg(night,uv,ux,uy).r, n1=textureLod(night,uv,4.).r;
     float dark=ramp(.03,-.14,mu);
-    vec3 city=(mix(vec3(1.,.46,.15),vec3(1.,.83,.58),ramp(.1,.8,n0))*pow(n0,1.3)*2.2+vec3(1.,.5,.2)*n1*.10)*dark;
+    float tw=1.,glint=0.; vec3 core=vec3(1.,.83,.58);
+    if(dark>0.&&n0>.02){ // twinkle fixed to the ground; phase varies smoothly so no cell edges show
+      float ph=noise(ne*160.)*26., near=ramp(.0060,.0015,px*hp.x), amp=near*ramp(-.35,.10,noise(ne*90.+40.));
+      float w1=.5+.5*sin(time*1.5+ph), w2=.5+.5*sin(time*.83+ph*1.9+2.);
+      tw=mix(1.,.28+1.2*w1*(.5+w2),amp); // neighbourhoods breathe between dim and bright
+      // slow sparkle: each spot swells for about a second, then rests for several
+      glint=pow(max(0.,sin(time*.7+noise(ne*260.+70.)*30.)),14.)*near*ramp(.03,.25,n0);
+      core=mix(core,vec3(.86,.92,1.),ramp(.12,.42,noise(ne*38.+9.))*.7); // some districts run cooler
+    }
+    vec3 city=(mix(vec3(1.,.46,.15),core,ramp(.1,.8,n0))*pow(n0,1.3)*2.5*tw+vec3(1.,.5,.2)*n1*.10+vec3(1.,.50,.17)*glint*2.2)*dark; // sparkle keeps the sodium orange
     vec3 moonl=(a*.05+vec3(.0012,.0020,.0040))*vec3(.6,.85,1.3)*dark*.8;
     s+=moonl+city*(1.-.80*A);
     cc+=vec3(.0055,.0070,.0105)*dark*(.5+.5*relief)+city*.06;
+    // aurora light spilling onto the cloud below it
+    float am=abs(dot(ne,vec3(-.156,.985,.052)))-.925;
+    if(abs(am)<.12){vec3 ag=vec3(.10,1.,.42)*.030*exp(-am*am*1300.)*ramp(-.02,-.30,mu);cc+=ag*(.35+.65*relief);s+=ag*.35;}
+    // ── lightning: rare, small flickers inside thick night cloud
+    if(storm>0.&&dark>0.&&c0>.25&&abs(ce.y)<.8){
+      const vec2 G=vec2(60.,30.); vec2 id=floor(cv*G); vec3 a0=h3(vec3(id,7.));
+      float tt=time*.55+a0.x*9., slot=floor(tt), f=fract(tt); vec3 a1=h3(vec3(id,slot+20.));
+      if(a1.z<.08){
+        float d=length(ce-dirOf((id+.25+.5*a1.xy)/G)), k=ramp(0.,.07,f)*exp(-f*8.)*1.3; // one soft swell, no strobing
+        cc+=vec3(.62,.74,1.)*1.5*k*dark*ramp(.25,.8,c0)*(exp(-d*d*26000.)+.22*exp(-d*d*4200.));
+      }
+    }
     col=mix(s,cc,cloudA);
   }
 
@@ -321,27 +342,33 @@ void main(){
 
   // ── airglow: thin green-gold shell on the night limb
   {
-    float ra=1.0165,w=.0011; float x=ra-b; float I=b<ra?w/sqrt(max(x*2.,w*.6)):.0; I=mix(I,w/sqrt(w*.6)*exp(-pow((b-ra)/w,2.)),step(ra,b));
+    float ra=1.0165,w=.0011; float x=ra-b; float I=b<ra?w/sqrt(max(x*2.,w*.6)):.0; I=mix(I,w/sqrt(w*.6)*exp(-sq((b-ra)/w)),step(ra,b));
     float nm=dot(near/b,sun); if(tca>0.)col+=vec3(.30,.75,.30)*I*(hit?.14:.5)*ramp(.05,-.25,nm);
   }
 
   // ── aurora: curtains around the magnetic poles
   vec2 hx=sph(rd,1.050);
   if(hx.y>0.&&hx.x<1e8){
-    float t0=max(0.,hx.x),t1=hit?hp.x:hx.y; vec3 au=vec3(0); const int S=22; float j=h3(vec3(gl_FragCoord.xy,floor(time*30.))).x;
-    for(int i=0;i<S;i++){
-      vec3 p=ro+rd*mix(t0,t1,(float(i)+j)/float(S)); float r=length(p),h=r-1.; if(h<.014)continue; vec3 n=p/r;
+    // step quickly through empty space, finely near the curtains
+    float t=max(0.,hx.x),t1=hit?sph(rd,1.014).x:hx.y; vec3 au=vec3(0); float j=h3(vec3(gl_FragCoord.xy,floor(time*30.))).x;
+    const vec3 mp=vec3(-.156,.985,.052);
+    for(int i=0;i<96;i++){
+      if(t>=t1)break;
+      vec3 n=normalize(ro+rd*t),k=spinY(n,spin); float off=abs(acos(min(1.,abs(dot(k,mp))))-.3898); // angle from the auroral ring
+      if(off>.115){t+=off-.095;continue;}
+      float dt=min(.0085,t1-t); vec3 p=ro+rd*(t+dt*j); t+=dt;
+      float r=length(p),h=r-1.; if(h<.014)continue; n=p/r;
       float nn=ramp(-.02,-.30,dot(n,sun)); if(nn<=0.)continue;
-      vec3 k=spinY(n,spin); vec3 mp=vec3(-.156,.985,.052)*(k.y>0.?1.:-1.); float ml=dot(k,mp); if(ml<.82)continue;
+      k=spinY(n,spin); float ml=abs(dot(k,mp));
       float wv=noise(k*5.+vec3(0,time*.02,0))*.016+noise(k*19.+time*.03)*.007;
-      float u=(ml+wv-.925), cur=exp(-u*u*90000.)+.5*exp(-pow(u-.009,2.)*140000.);
+      float u=ml+wv-.925, cur=exp(-u*u*90000.)+.5*exp(-sq(u-.009)*140000.)+.10*exp(-u*u*5000.);
       if(cur<.004)continue; cur*=1.9;
       float ray=.45+1.1*max(0.,noise(vec3(k.xz*95.,time*.12))+.35);
-      float act=ramp(-.25,.45,noise(k*3.+vec3(time*.01,4.,0.)));
-      float z=(h-.0155)/.022; vec3 cc=mix(vec3(.10,1.,.38),vec3(.75,.10,.50),ramp(.15,.85,z));
-      au+=cc*cur*ray*act*nn*ramp(0.,.07,z)*exp(-max(z,0.)*3.2);
+      float act=.30+.70*ramp(-.25,.40,noise(k*3.+vec3(time*.01,4.,0.)));
+      float z=(h-.0155)/.022; vec3 cc=mix(vec3(.10,1.,.38),vec3(.72,.14,.62),ramp(.15,.95,z));
+      au+=cc*cur*ray*act*nn*ramp(0.,.07,z)*exp(-max(z,0.)*2.7)*dt;
     }
-    col+=au*(t1-t0)/float(S)*15.;
+    col+=au*27.;
   }
   o=vec4(min(col,vec3(500)),1);
 }
@@ -361,16 +388,24 @@ void main(){vec2 u=gl_FragCoord.xy*px,h=px*1.6; vec3 c=texture(src,u).rgb*.25;
  o=vec4(c*gain,1);}
 </script>
 <script type="x-shader" id="film">
-uniform sampler2D scene,bloom; uniform vec2 res; uniform vec3 sunS; uniform float time,fade; out vec4 o;
+uniform sampler2D scene,bloom; uniform vec2 res; uniform vec3 sunS; uniform float time,fade,expo; out vec4 o;
 vec3 aces(vec3 v){return clamp(v*(2.51*v+.03)/(v*(2.43*v+.59)+.14),0.,1.);} // per channel, so blues stay blue
 void main(){
-  vec2 u=gl_FragCoord.xy/res; vec3 c=texture(scene,u).rgb+texture(bloom,u).rgb*.020;
+  vec2 u=gl_FragCoord.xy/res; vec2 e=u-.5;
+  vec2 ca=e*dot(e,e)*.0012;                    // slight lens fringing, corners only
+  vec3 c=vec3(texture(scene,u-ca).r,texture(scene,u).g,texture(scene,u+ca).b), bl=texture(bloom,u).rgb;
+  c+=bl*mix(.060,.020,ramp(.05,2.5,max(bl.r,max(bl.g,bl.b)))); // dim sources glow more; daylight stays crisp
   if(sunS.z>0.){ // lens glare, faded as the planet covers the sun
     vec2 d=(u-sunS.xy)*vec2(res.x/res.y,1.); float r=length(d)+.004,a=atan(d.y,d.x);
     float ray=pow(abs(cos(a*3.+.3)),90.)*.5+pow(abs(cos(a*3.+.82)),220.)*.25;
     c+=sunS.z*(vec3(1.,.93,.82)*(.0016/(r*r+.0006)+.0065/(r+.03)*exp(-r*2.6))+vec3(1.,.9,.78)*ray*.010/(r+.02)*exp(-r*5.));
   }
-  c=aces(c*.66); c=mix(c,c*c*(3.-2.*c),.38); c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
+  c*=1.-.55*dot(e,e);                          // vignette
+  c=aces(c*.66*expo*vec3(1.015,1.,.99)); c=mix(c,c*c*(3.-2.*c),.42);
+  // grade: cool shadows, warm highlights, then lift the muted colours most
+  float y=dot(c,vec3(.2126,.7152,.0722)), sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+  c*=mix(vec3(.93,1.,1.10),vec3(1.035,1.,.955),ramp(.0,.55,y));
+  c=clamp(mix(vec3(y),c,1.+.24*(1.-sat)),0.,1.); c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
   c+=(h3(vec3(gl_FragCoord.xy,floor(time*24.)))-.5)*(1.6/255.);
   o=vec4(c*fade,1);
 }
@@ -463,27 +498,35 @@ async function bake(id,w,h,ifmt,fmt,vals,tiles,from,to){
 
 /* Views: where the camera hovers over Earth, and where the sun is */
 const VIEWS={
-  day:    {lon:-38,lat:20,dist:4.3,sun:-62,tilt:0,head:0},
-  dusk:   {lon:30,lat:24,dist:3.7,sun:-46,tilt:0,head:0},
-  night:  {lon:14,lat:40,dist:2.15,sun:172,tilt:.12,head:0},
-  orbit:  {lon:79,lat:17,dist:1.27,sun:2,tilt:.74,head:12},
-  sunrise:{lon:-65,lat:-14,dist:1.55,sun:71.6,tilt:.90,head:86}
+  day:    {lon:-38,lat:20,dist:4.3,sun:-62,tilt:0,head:0,swing:10},
+  dusk:   {lon:30,lat:24,dist:3.7,sun:-46,tilt:0,head:0,swing:10},
+  night:  {lon:14,lat:40,dist:2.15,sun:172,tilt:.12,head:0,swing:8},
+  aurora: {lon:118,lat:-44,dist:1.27,sun:-8,tilt:.80,head:174,swing:8},
+  orbit:  {lon:79,lat:17,dist:1.27,sun:2,tilt:.74,head:12,swing:8},
+  sunrise:{lon:-65,lat:-14,dist:1.55,sun:71.6,tilt:.90,head:86,swing:-2.3}
 };
 const DEC=14*RAD;
-const cam={...VIEWS.dusk}, goal={...VIEWS.dusk}; let vx=0,vy=0,spin=0,playing=!still,clock=0;
+// Opening shot: the full Earth in daylight, then down and round into its shadow until the sun sits on the limb
+const OPEN={lon:38,lat:16,dist:4,tilt:0,head:0}, HOLD=1.4, MOVE=10;
+let intro=still?-1:0; // seconds into the opening, or -1 when it is over
+const cam={...VIEWS.sunrise}, goal={...VIEWS.sunrise}; let vx=0,vy=0,spin=0,clock=0;
 const wrap=d=>((d+180)%360+360)%360-180;
+/* The sun never stops: it swings slowly around the position each view was lit for */
+const SWING=46;let swing=still?0:VIEWS.sunrise.swing,swingT=0; // seconds per cycle, degrees, seconds since arriving
+const sunOffset=()=>swing*Math.sin(TAU/SWING*(swingT-2*(1-Math.exp(-swingT/2)))); // starts from rest
+function setSwing(a){const o=sunOffset();cam.sun+=o;goal.sun+=o;swing=a;swingT=0} // carry the current offset over so nothing jumps
+function endIntro(){if(intro<0)return;intro=-1;Object.assign(goal,cam);mark('');wake()}
 function go(n){
-  Object.assign(goal,VIEWS[n]);
+  endIntro();setSwing(still?0:VIEWS[n].swing);const {swing:_,...view}=VIEWS[n];Object.assign(goal,view);
+  goal.lon+=spin;goal.sun+=spin; // Earth has turned since load, so follow the place and its lighting
   goal.lon=cam.lon+wrap(goal.lon-cam.lon);goal.sun=cam.sun+wrap(goal.sun-cam.sun);vx=vy=0;
   goal.head=cam.head+wrap(goal.head-cam.head);
   if(still)Object.assign(cam,goal);
-  mark(n);$('sun').value=wrap(goal.sun);
+  mark(n);
 }
 const mark=n=>document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===n));
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-$('sun').oninput=e=>{goal.sun=cam.sun+wrap(+e.target.value-cam.sun);mark('')};
-const label=()=>$('play').textContent=playing?'Pause':'Play';
-$('play').onclick=()=>{playing=!playing;label()};label();mark('dusk');calm.onchange=()=>{still=calm.matches;if(still)playing=false;label()};$('sun').value=cam.sun;
+mark(still?'sunrise':'');calm.onchange=()=>{endIntro();still=calm.matches;setSwing(still?0:8)};
 
 /* Pointer, wheel, keys */
 const pts=new Map();let pinch=0,moved=0;
@@ -501,8 +544,9 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode
 cv.onkeydown=e=>{const s=rate()*50,k=e.key;
   if(k==='ArrowLeft')goal.lon-=s;else if(k==='ArrowRight')goal.lon+=s;else if(k==='ArrowUp')goal.lat=clamp(goal.lat+s,-85,85);else if(k==='ArrowDown')goal.lat=clamp(goal.lat-s,-85,85);
   else if(k==='+'||k==='=')zoom(.85);else if(k==='-')zoom(1.18);else return;e.preventDefault();mark('')};
+for(const x of ['pointerdown','wheel','keydown'])addEventListener(x,endIntro,{capture:true,passive:true});
 let idle;const wake=()=>{$('ui').classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>$('ui').classList.add('idle'),5000)};
-for(const x of ['pointermove','pointerdown','keydown'])addEventListener(x,wake);
+for(const x of ['pointermove','pointerdown','keydown','wheel'])addEventListener(x,wake);
 
 async function start(){
   if(!gl)return fail('This page needs WebGL 2, which this browser does not provide.');
@@ -532,12 +576,18 @@ async function start(){
   let last=performance.now(),avg=16,n=0,born=last;
   function frame(now){
     if(gl.isContextLost())return;
-    const raw=now-last,dt=Math.min(.1,raw/1000);last=now;
+    const raw=Math.max(0,now-last),dt=Math.min(.1,raw/1000);last=now;
     // keep it smooth on slower GPUs by trading resolution
     if(raw<250){avg=mix(avg,raw,.06);if(++n>50){if(avg>27&&scale>.5){scale=Math.max(.5,scale*.85);n=0}else if(avg<14&&scale<1){scale=Math.min(1,scale*1.08);n=-120}}}
     size();
-    if(playing){clock+=dt;spin+=dt*.22}
+    if(!still){clock+=dt;spin+=dt*.22;if(intro<0)swingT+=dt}
     if(!pts.size){goal.lon+=vx*dt*60;goal.lat=clamp(goal.lat+vy*dt*60,-85,85);if(vx||vy){cam.lon+=vx*dt*60;cam.lat=clamp(cam.lat+vy*dt*60,-85,85)}const k=still?0:Math.exp(-dt*3.2);vx*=k;vy*=k;if(Math.abs(vx)+Math.abs(vy)<.0005)vx=vy=0}
+    if(intro>=0){
+      intro+=dt;const q=clamp((intro-HOLD)/MOVE,0,1),s=q*q*q*(q*(q*6-15)+10),B=VIEWS.sunrise;
+      for(const k of ['lat','tilt','head'])cam[k]=mix(OPEN[k],B[k],s);
+      cam.lon=mix(OPEN.lon,B.lon,s)+spin;cam.sun=B.sun+spin;cam.dist=1+(OPEN.dist-1)*((B.dist-1)/(OPEN.dist-1))**s;
+      Object.assign(goal,cam);if(q===1){endIntro();mark('sunrise')}
+    }
     const e=still?1:1-Math.exp(-dt*2.4);for(const k of ['lon','lat','dist','sun','tilt','head'])cam[k]=mix(cam[k],goal[k],e);
 
     // The camera rides in a frame where sun and stars are fixed; Earth turns beneath it
@@ -545,9 +595,9 @@ async function start(){
     let r=norm(cross(nad,[0,1,0])),u=cross(r,nad);
     const ch=Math.cos(cam.head*RAD),sh=Math.sin(cam.head*RAD);[r,u]=[r.map((x,i)=>x*ch-u[i]*sh),u.map((x,i)=>x*ch+r[i]*sh)];
     const lim=Math.asin(1/cam.dist),a=cam.tilt*lim*1.12,f=norm(nad.map((x,i)=>x*Math.cos(a)+u[i]*Math.sin(a)));u=cross(r,f);
-    const sun=dir(cam.sun*RAD,DEC),moon=norm([-.883,-.206,-.648]);
+    const sun=dir((cam.sun+sunOffset())*RAD,DEC),moon=norm([-.883,-.206,-.648]);
     const asp=innerWidth/innerHeight,focal=2.9*Math.min(1,Math.max(.5,asp*.92))*mix(1,.62,clamp(cam.tilt,0,1));
-    draw(rt.f,w,h,scene,{res:[w,h],ro,cr:r,cu:u,cf:f,sun,moon,focal,spin:spin*RAD,drift:clock*.00022,time:clock,day,night,water,height,cloud,sky,lut});
+    draw(rt.f,w,h,scene,{res:[w,h],ro,cr:r,cu:u,cf:f,sun,moon,focal,spin:spin*RAD,drift:clock*.00022,time:clock,storm:still?0:1,day,night,water,height,cloud,sky,lut});
 
     let src=rt;chain.forEach((c,i)=>{draw(c.f,c.w,c.h,down,{src:src.t,px:[1/c.w,1/c.h],first:i?0:1});src=c});
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
@@ -557,10 +607,10 @@ async function start(){
     const z=dot(sun,f);let g=[0,0,0];
     if(z>0){const sx=dot(sun,r)/z*focal/asp*.5+.5,sy=dot(sun,u)/z*focal*.5+.5,ang=Math.acos(clamp(dot(sun,nad),-1,1))-lim;
       const vis=clamp((ang+.004)/.014,0,1),off=Math.max(Math.abs(sx-.5),Math.abs(sy-.5));g=[sx,sy,vis*clamp((1.1-off)/.5,0,1)]}
-    draw(null,w,h,film,{scene:rt.t,bloom:chain[0].t,res:[w,h],sunS:g,time:clock,fade:1});
+    draw(null,w,h,film,{scene:rt.t,bloom:chain[0].t,res:[w,h],sunS:g,time:clock,fade:1,expo:mix(1,1.4,clamp(dot(nad,sun)*1.4-.1,0,1))});
     requestAnimationFrame(frame);
   }
-  size();$('bar').style.width='100%';$('load').classList.add('done');wake();requestAnimationFrame(frame);
+  size();$('bar').style.width='100%';$('load').classList.add('done');if(intro<0)wake();requestAnimationFrame(frame);
 }
 start().catch(e=>{console.error(e);fail(e.message+'. Reload to try again.')});
 }
